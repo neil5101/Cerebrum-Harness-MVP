@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/app/api/inngest/route.ts": {
+      "maxDuration": 300
+    },
+    "src/app/api/council/**": {
+      "maxDuration": 60
+    },
+    "src/app/api/markets/route.ts": {
+      "maxDuration": 60
+    },
+    "src/app/api/news/route.ts": {
+      "maxDuration": 60
+    }
+  }
+}
