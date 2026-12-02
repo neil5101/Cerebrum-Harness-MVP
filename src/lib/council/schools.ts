@@ -177,59 +177,114 @@ export const COUNCIL_SCHOOLS: readonly SchoolDefinition[] = [
   },
 ] as const;
 
+const normalizeStance = (val: unknown): string => {
+  const s = String(val ?? 'neutral')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+  if (['bullish', 'cautious_bull', 'neutral', 'cautious_bear', 'bearish'].includes(s)) return s;
+  if (s.includes('bull')) return s.includes('cautious') ? 'cautious_bull' : 'bullish';
+  if (s.includes('bear')) return s.includes('cautious') ? 'cautious_bear' : 'bearish';
+  return 'neutral';
+};
+
+const normalizeConviction = (val: unknown): number => {
+  const n = Math.round(Number(val));
+  if (!Number.isFinite(n)) return 3;
+  return Math.max(1, Math.min(5, n));
+};
+
+const normalizeSchoolId = (val: unknown): string => String(val ?? '').trim().toUpperCase();
+
+const normalizeVerdict = (val: unknown): string => {
+  const s = String(val ?? 'hold_needs_work')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+  if (['proceed', 'proceed_with_hedges', 'hold_needs_work', 'reject'].includes(s)) return s;
+  if (s.includes('hedge')) return 'proceed_with_hedges';
+  if (s.includes('proceed') || s.includes('buy') || s.includes('approve')) return 'proceed';
+  if (s.includes('reject') || s.includes('pass') || s.includes('avoid')) return 'reject';
+  return 'hold_needs_work';
+};
+
+const normalizeResolution = (val: unknown): string => {
+  const s = String(val ?? 'unresolved')
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, '_');
+  if (['unresolved', 'leaning_bull', 'leaning_bear', 'conditional'].includes(s)) return s;
+  if (s.includes('bull')) return 'leaning_bull';
+  if (s.includes('bear')) return 'leaning_bear';
+  if (s.includes('cond')) return 'conditional';
+  return 'unresolved';
+};
+
 export const SchoolMemoSchema = z.object({
-  school_id: z.enum(SCHOOL_IDS),
-  stance: z.enum(['bullish', 'cautious_bull', 'neutral', 'cautious_bear', 'bearish']),
-  conviction_1_to_5: z.number().int().min(1).max(5),
-  headline_verdict: z.string().min(10).max(200),
-  reasoning_thread: z.array(z.string().min(8)).min(2).max(5).default([]),
-  core_thesis_assessment: z.string().min(30).max(900),
-  key_evidence_or_gaps: z.array(z.string().min(5)).min(2).max(5),
-  blind_spots: z.array(z.string().min(5)).min(1).max(4),
-  falsification_trigger: z.string().min(10).max(300),
-  suggested_improvement: z.string().min(10).max(350),
+  school_id: z.preprocess(normalizeSchoolId, z.enum(SCHOOL_IDS)),
+  stance: z.preprocess(
+    normalizeStance,
+    z.enum(['bullish', 'cautious_bull', 'neutral', 'cautious_bear', 'bearish'])
+  ),
+  conviction_1_to_5: z.preprocess(normalizeConviction, z.number().int().min(1).max(5)),
+  headline_verdict: z.string().min(3).max(600),
+  reasoning_thread: z.array(z.string().min(3)).max(8).default([]),
+  core_thesis_assessment: z.string().min(10).max(3000),
+  key_evidence_or_gaps: z.array(z.string().min(2)).min(1).max(8),
+  blind_spots: z.array(z.string().min(2)).min(1).max(6),
+  falsification_trigger: z.string().min(5).max(800),
+  suggested_improvement: z.string().min(5).max(1000),
 });
 
 export type SchoolMemo = z.infer<typeof SchoolMemoSchema>;
 
 export const OpenDebateSchema = z.object({
-  sharpest_fault_lines: z.array(
-    z.object({
-      topic: z.string().min(5).max(160),
-      proponents: z.array(z.enum(SCHOOL_IDS)).min(1),
-      challengers: z.array(z.enum(SCHOOL_IDS)).min(1),
-      exchange: z.string().min(30).max(700),
-      resolution_status: z.enum(['unresolved', 'leaning_bull', 'leaning_bear', 'conditional']),
-    })
-  ).min(2).max(5),
+  sharpest_fault_lines: z
+    .array(
+      z.object({
+        topic: z.string().min(3).max(300),
+        proponents: z.array(z.preprocess(normalizeSchoolId, z.enum(SCHOOL_IDS))).min(1),
+        challengers: z.array(z.preprocess(normalizeSchoolId, z.enum(SCHOOL_IDS))).min(1),
+        exchange: z.string().min(10).max(2000),
+        resolution_status: z.preprocess(
+          normalizeResolution,
+          z.enum(['unresolved', 'leaning_bull', 'leaning_bear', 'conditional'])
+        ),
+      })
+    )
+    .min(1)
+    .max(8),
   deliberation_thread: z
     .array(
       z.object({
-        speaker: z.enum(SCHOOL_IDS),
+        speaker: z.preprocess(normalizeSchoolId, z.enum(SCHOOL_IDS)),
         responding_to: z.string().optional(),
-        point: z.string().min(15).max(450),
+        point: z.string().min(5).max(1200),
       })
     )
     .default([]),
-  notable_concessions: z.array(z.string().min(10)).min(1).max(4),
+  notable_concessions: z.array(z.string().min(5)).max(8).default([]),
 });
 
 export type OpenDebate = z.infer<typeof OpenDebateSchema>;
 
 export const ChairSynthesisSchema = z.object({
-  overall_verdict: z.enum(['proceed', 'proceed_with_hedges', 'hold_needs_work', 'reject']),
-  executive_summary: z.string().min(40).max(900),
+  overall_verdict: z.preprocess(
+    normalizeVerdict,
+    z.enum(['proceed', 'proceed_with_hedges', 'hold_needs_work', 'reject'])
+  ),
+  executive_summary: z.string().min(15).max(2500),
   conviction_tally: z.object({
-    bullish: z.number().int().min(0),
-    neutral: z.number().int().min(0),
-    bearish: z.number().int().min(0),
-    average_conviction: z.number().min(1).max(5),
+    bullish: z.coerce.number().int().min(0),
+    neutral: z.coerce.number().int().min(0),
+    bearish: z.coerce.number().int().min(0),
+    average_conviction: z.coerce.number().min(1).max(5),
   }),
-  steelman_bull: z.string().min(20).max(500),
-  steelman_bear: z.string().min(20).max(500),
-  concrete_thesis_improvements: z.array(z.string().min(10)).min(3).max(6),
-  falsification_triggers: z.array(z.string().min(10)).min(2).max(5),
-  next_research_checklist: z.array(z.string().min(10)).min(2).max(5),
+  steelman_bull: z.string().min(10).max(1500),
+  steelman_bear: z.string().min(10).max(1500),
+  concrete_thesis_improvements: z.array(z.string().min(5)).min(1).max(10),
+  falsification_triggers: z.array(z.string().min(5)).min(1).max(8),
+  next_research_checklist: z.array(z.string().min(5)).max(8).default([]),
 });
 
 export type ChairSynthesis = z.infer<typeof ChairSynthesisSchema>;
