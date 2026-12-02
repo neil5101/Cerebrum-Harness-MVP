@@ -13,6 +13,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { CompassSweepLoader } from '@/components/RenaissanceLoaders';
 import { MONITOR_CADENCES, type MonitorCadence } from '@/lib/monitor/cadence';
 
 interface MonitorCitation {
@@ -61,7 +62,6 @@ export function MonitorWorkspace() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Create / Edit form state
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState('');
@@ -206,18 +206,18 @@ export function MonitorWorkspace() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[#23262E] pb-3">
         <div>
-          <h1 className="text-xl font-semibold text-white">HILT Monitor</h1>
-          <p className="text-xs text-[#9aa4b6]">
-            Define what you want to watch, set your cadence, and escalate findings straight to Council.
+          <h1 className="font-display text-2xl font-semibold text-[#F2EFE9]">HILT Monitor</h1>
+          <p className="font-mono text-[10px] tracking-widest text-[#9E9A90] uppercase">
+            Scheduled Thesis Surveillance · Delta Tracking · Council Escalation
           </p>
         </div>
 
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3.5 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-400"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#C9A86A] px-3.5 py-2 text-xs font-semibold tracking-wide text-[#0B0C0E] transition hover:bg-[#D8BA7E]"
         >
           <Plus className="h-4 w-4" />
           New Monitor
@@ -225,7 +225,7 @@ export function MonitorWorkspace() {
       </div>
 
       {error && (
-        <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+        <div className="rounded-lg border border-[#C85A5A]/40 bg-[#C85A5A]/10 px-4 py-2.5 text-xs text-[#E07A7A]">
           {error}
         </div>
       )}
@@ -233,30 +233,34 @@ export function MonitorWorkspace() {
       {showForm && (
         <form
           onSubmit={handleSave}
-          className="space-y-4 rounded-xl border border-sky-500/30 bg-[#11151d] p-5"
+          className="space-y-4 rounded-xl border border-[#3A352A] bg-[#121418] p-5"
         >
-          <h2 className="text-sm font-semibold text-white">
+          <h2 className="font-display text-lg font-semibold text-[#F2EFE9]">
             {editingId ? 'Edit Monitor Plan' : 'Create New Monitor'}
           </h2>
 
           <div className="grid gap-4 md:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs text-[#9aa4b6]">Monitor Title</label>
+              <label className="mb-1 block font-mono text-[10px] tracking-widest text-[#9E9A90] uppercase">
+                Monitor Title
+              </label>
               <input
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Hyperscaler AI Capex & Power Bottlenecks"
-                className="w-full rounded-lg border border-[#232a37] bg-[#090b0f] px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#23262E] bg-[#0B0C0E] px-3 py-2 text-sm text-[#F2EFE9] placeholder-[#69665F] focus:border-[#C9A86A] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs text-[#9aa4b6]">Update Cadence</label>
+              <label className="mb-1 block font-mono text-[10px] tracking-widest text-[#9E9A90] uppercase">
+                Update Cadence
+              </label>
               <select
                 value={cadence}
                 onChange={(e) => setCadence(e.target.value as MonitorCadence)}
-                className="w-full rounded-lg border border-[#232a37] bg-[#090b0f] px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#23262E] bg-[#0B0C0E] px-3 py-2 text-sm text-[#F2EFE9] focus:border-[#C9A86A] focus:outline-none"
               >
                 {MONITOR_CADENCES.map((c) => (
                   <option key={c} value={c}>
@@ -268,32 +272,34 @@ export function MonitorWorkspace() {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs text-[#9aa4b6]">Topic / Thesis to Track</label>
+            <label className="mb-1 block font-mono text-[10px] tracking-widest text-[#9E9A90] uppercase">
+              Topic / Thesis to Track
+            </label>
             <textarea
               required
               rows={2}
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               placeholder="Describe the core theme, market question, or thesis being monitored..."
-              className="w-full rounded-lg border border-[#232a37] bg-[#090b0f] px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
+              className="w-full rounded-lg border border-[#23262E] bg-[#0B0C0E] px-3 py-2 text-sm text-[#F2EFE9] placeholder-[#69665F] focus:border-[#C9A86A] focus:outline-none"
             />
           </div>
 
           <div className="grid gap-4 md:grid-cols-3">
             <div>
-              <label className="mb-1 block text-xs text-[#9aa4b6]">
-                Key Entities / Tickers (comma-separated)
+              <label className="mb-1 block font-mono text-[10px] tracking-widest text-[#9E9A90] uppercase">
+                Entities / Tickers (comma-separated)
               </label>
               <input
                 value={entitiesText}
                 onChange={(e) => setEntitiesText(e.target.value)}
                 placeholder="NVDA, MSFT, TSM, Vertiv"
-                className="w-full rounded-lg border border-[#232a37] bg-[#090b0f] px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#23262E] bg-[#0B0C0E] px-3 py-2 text-xs text-[#F2EFE9] placeholder-[#69665F] focus:border-[#C9A86A] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs text-[#9aa4b6]">
+              <label className="mb-1 block font-mono text-[10px] tracking-widest text-[#9E9A90] uppercase">
                 Research Questions (one per line)
               </label>
               <textarea
@@ -301,20 +307,20 @@ export function MonitorWorkspace() {
                 value={questionsText}
                 onChange={(e) => setQuestionsText(e.target.value)}
                 placeholder="Are cloud providers revising 2027 capex guidance?"
-                className="w-full rounded-lg border border-[#232a37] bg-[#090b0f] px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#23262E] bg-[#0B0C0E] px-3 py-2 text-xs text-[#F2EFE9] placeholder-[#69665F] focus:border-[#C9A86A] focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs text-[#9aa4b6]">
-                Watch Signals / Triggers (one per line)
+              <label className="mb-1 block font-mono text-[10px] tracking-widest text-[#9E9A90] uppercase">
+                Watch Signals (one per line)
               </label>
               <textarea
                 rows={3}
                 value={signalsText}
                 onChange={(e) => setSignalsText(e.target.value)}
                 placeholder="Order cancellations, grid interconnection delays"
-                className="w-full rounded-lg border border-[#232a37] bg-[#090b0f] px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#23262E] bg-[#0B0C0E] px-3 py-2 text-xs text-[#F2EFE9] placeholder-[#69665F] focus:border-[#C9A86A] focus:outline-none"
               />
             </div>
           </div>
@@ -323,14 +329,14 @@ export function MonitorWorkspace() {
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              className="rounded-lg border border-[#232a37] px-3.5 py-1.5 text-xs font-medium text-[#9aa4b6] hover:text-white"
+              className="rounded-lg border border-[#23262E] px-3.5 py-1.5 text-xs font-medium text-[#9E9A90] hover:text-[#F2EFE9]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-sky-500 px-4 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
+              className="rounded-lg bg-[#C9A86A] px-4 py-1.5 text-xs font-semibold text-[#0B0C0E] hover:bg-[#D8BA7E] disabled:opacity-50"
             >
               {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Create Monitor'}
             </button>
@@ -339,9 +345,11 @@ export function MonitorWorkspace() {
       )}
 
       {loading ? (
-        <div className="text-xs text-[#9aa4b6]">Loading monitors...</div>
+        <div className="rounded-xl border border-[#23262E] bg-[#121418] p-8">
+          <CompassSweepLoader label="LOADING HILT MONITORS" />
+        </div>
       ) : monitors.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[#232a37] bg-[#11151d] p-10 text-center text-xs text-[#7c879b]">
+        <div className="rounded-xl border border-dashed border-[#23262E] bg-[#121418] p-10 text-center text-xs text-[#69665F]">
           No monitors yet. Click <strong>New Monitor</strong> to set up your first scheduled HILT
           research tracker.
         </div>
@@ -349,53 +357,56 @@ export function MonitorWorkspace() {
         <div className="space-y-4">
           {monitors.map((m) => {
             const latestRun = m.recent_runs?.[0];
+            const isRunning = runningId === m.id;
             return (
               <div
                 key={m.id}
-                className="rounded-xl border border-[#232a37] bg-[#11151d] p-5"
+                className="rounded-xl border border-[#23262E] bg-[#121418] p-5 transition hover:border-[#3A352A]"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-base font-semibold text-white">{m.title}</h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-display text-lg font-semibold text-[#F2EFE9]">
+                        {m.title}
+                      </h3>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                        className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
                           m.status === 'active'
-                            ? 'bg-emerald-500/15 text-emerald-300'
-                            : 'bg-slate-500/20 text-slate-300'
+                            ? 'border border-[#4FA886]/30 bg-[#4FA886]/15 text-[#4FA886]'
+                            : 'border border-[#23262E] bg-[#0E1014] text-[#9E9A90]'
                         }`}
                       >
                         {m.status}
                       </span>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#171c26] px-2 py-0.5 text-[10px] text-[#9aa4b6]">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[#23262E] bg-[#0E1014] px-2 py-0.5 font-mono text-[10px] text-[#C9A86A]">
                         <Clock className="h-3 w-3" />
                         {m.cadence}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-[#9aa4b6]">{m.topic}</p>
-                    <div className="mt-1.5 flex flex-wrap gap-3 text-[11px] text-[#7c879b]">
+                    <p className="mt-1 text-xs leading-relaxed text-[#9E9A90]">{m.topic}</p>
+                    <div className="mt-2 flex flex-wrap gap-4 font-mono text-[10px] text-[#69665F]">
                       <span>
-                        Last run: {m.last_run_at ? new Date(m.last_run_at).toLocaleString() : 'Never'}
+                        LAST RUN: {m.last_run_at ? new Date(m.last_run_at).toLocaleString() : 'NEVER'}
                       </span>
-                      <span>Next run: {new Date(m.next_run_at).toLocaleString()}</span>
+                      <span>NEXT RUN: {new Date(m.next_run_at).toLocaleString()}</span>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      disabled={runningId === m.id}
+                      disabled={isRunning}
                       onClick={() => handleRunNow(m)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1.5 text-xs font-medium text-sky-300 hover:bg-sky-500/20 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#3A352A] bg-[#171A20] px-3 py-1.5 text-xs font-medium text-[#C9A86A] hover:border-[#C9A86A] disabled:opacity-50"
                     >
                       <Play className="h-3.5 w-3.5" />
-                      {runningId === m.id ? 'Running...' : 'Run Now'}
+                      {isRunning ? 'Scanning...' : 'Run Now'}
                     </button>
                     <button
                       type="button"
                       onClick={() => toggleStatus(m)}
                       title={m.status === 'active' ? 'Pause monitor' : 'Resume monitor'}
-                      className="rounded-lg border border-[#232a37] p-1.5 text-[#9aa4b6] hover:text-white"
+                      className="rounded-lg border border-[#23262E] bg-[#0E1014] p-1.5 text-[#9E9A90] hover:border-[#3A352A] hover:text-[#F2EFE9]"
                     >
                       {m.status === 'active' ? (
                         <Pause className="h-3.5 w-3.5" />
@@ -407,7 +418,7 @@ export function MonitorWorkspace() {
                       type="button"
                       onClick={() => openEdit(m)}
                       title="Edit monitor"
-                      className="rounded-lg border border-[#232a37] p-1.5 text-[#9aa4b6] hover:text-white"
+                      className="rounded-lg border border-[#23262E] bg-[#0E1014] p-1.5 text-[#9E9A90] hover:border-[#3A352A] hover:text-[#F2EFE9]"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
@@ -415,22 +426,28 @@ export function MonitorWorkspace() {
                       type="button"
                       onClick={() => handleDelete(m)}
                       title="Delete monitor"
-                      className="rounded-lg border border-[#232a37] p-1.5 text-[#9aa4b6] hover:border-rose-500/40 hover:text-rose-300"
+                      className="rounded-lg border border-[#23262E] bg-[#0E1014] p-1.5 text-[#9E9A90] hover:border-[#C85A5A]/50 hover:text-[#E07A7A]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
 
-                {latestRun && (
-                  <div className="mt-4 rounded-lg border border-[#1f2633] bg-[#0c0f15] p-4">
-                    <div className="mb-2 flex items-center justify-between text-[11px] text-[#7c879b]">
-                      <span className="font-semibold uppercase tracking-wide text-sky-300">
+                {isRunning && (
+                  <div className="mt-4 rounded-lg border border-[#3A352A] bg-[#0E1014]">
+                    <CompassSweepLoader label="SCANNING EXA SOURCES · COMPUTING DELTA AGAINST PRIOR BASELINE" />
+                  </div>
+                )}
+
+                {!isRunning && latestRun && (
+                  <div className="mt-4 rounded-lg border border-[#23262E] bg-[#0E1014] p-4">
+                    <div className="mb-2 flex items-center justify-between font-mono text-[10px] text-[#69665F]">
+                      <span className="font-semibold tracking-[0.16em] text-[#C9A86A] uppercase">
                         Latest Delta Update
                       </span>
                       <span>{new Date(latestRun.ran_at).toLocaleString()}</span>
                     </div>
-                    <p className="text-xs leading-relaxed text-[#e2e8f0]">
+                    <p className="text-xs leading-relaxed text-[#E7E3DC]">
                       {latestRun.delta_summary}
                     </p>
 
@@ -439,22 +456,24 @@ export function MonitorWorkspace() {
                         {latestRun.findings_json.map((f, idx) => (
                           <div
                             key={idx}
-                            className="rounded-md border border-[#232a37] bg-[#11151d] p-3"
+                            className="rounded-md border border-[#23262E] bg-[#121418] p-3.5"
                           >
                             <div className="flex flex-wrap items-start justify-between gap-2">
-                              <h4 className="text-xs font-semibold text-white">{f.headline}</h4>
+                              <h4 className="text-xs font-semibold text-[#F2EFE9]">{f.headline}</h4>
                               <button
                                 type="button"
                                 onClick={() => sendToCouncil(m, f)}
-                                className="inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-300 hover:bg-sky-500/20"
+                                className="inline-flex items-center gap-1 rounded-md border border-[#3A352A] bg-[#C9A86A]/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-[#C9A86A] hover:bg-[#C9A86A]/20"
                               >
-                                Send to Council
+                                Escalate to Council
                                 <ArrowUpRight className="h-3 w-3" />
                               </button>
                             </div>
-                            <p className="mt-1 text-xs text-[#9aa4b6]">{f.detail}</p>
-                            <p className="mt-1 text-[11px] text-[#cbd5e1]">
-                              <span className="font-semibold text-[#9aa4b6]">Implication:</span>{' '}
+                            <p className="mt-1 text-xs leading-relaxed text-[#9E9A90]">{f.detail}</p>
+                            <p className="mt-1.5 text-[11px] text-[#D8D4CC]">
+                              <span className="font-mono text-[10px] font-semibold text-[#C9A86A] uppercase">
+                                Implication:{' '}
+                              </span>
                               {f.implication}
                             </p>
                             {f.citations?.length > 0 && (
@@ -465,7 +484,7 @@ export function MonitorWorkspace() {
                                     href={c.url}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 rounded border border-[#2a3344] px-2 py-0.5 text-[10px] text-[#9aa4b6] hover:text-white"
+                                    className="inline-flex items-center gap-1 rounded border border-[#23262E] bg-[#0E1014] px-2 py-0.5 font-mono text-[10px] text-[#9E9A90] hover:border-[#3A352A] hover:text-[#F2EFE9]"
                                   >
                                     {c.domain}
                                     <ExternalLink className="h-2.5 w-2.5" />

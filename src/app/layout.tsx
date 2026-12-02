@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`dark ${serif.variable} ${sans.variable}`}>
-      <body className="min-h-screen bg-[#0b0c0e] text-[#f2efe9]">
+      <body className="min-h-screen text-[#f2efe9]">
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

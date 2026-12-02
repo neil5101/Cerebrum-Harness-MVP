@@ -434,8 +434,31 @@ export function CouncilWorkspace() {
             {debate && (
               <div className="rounded-xl border border-[#23262E] bg-[#121418] p-5">
                 <h2 className="font-display mb-3 text-lg font-semibold text-[#F2EFE9]">
-                  Round 2 — Open Debate &amp; Fault Lines
+                  Round 2 — Open Debate &amp; Deliberation Thread
                 </h2>
+
+                {debate.deliberation_thread && debate.deliberation_thread.length > 0 && (
+                  <div className="mb-4 rounded-lg border border-[#3A352A] bg-[#0E1014] p-4">
+                    <div className="mb-2.5 font-mono text-[10px] font-semibold tracking-[0.18em] text-[#C9A86A] uppercase">
+                      Live Committee Transcript
+                    </div>
+                    <ol className="space-y-3 border-l border-[#3A352A] pl-4">
+                      {debate.deliberation_thread.map((turn, idx) => (
+                        <li key={idx} className="relative text-xs">
+                          <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full border border-[#C9A86A] bg-[#0E1014]" />
+                          <div className="mb-0.5 flex items-center gap-1.5 font-mono text-[10px]">
+                            <span className="font-semibold text-[#C9A86A]">{turn.speaker}</span>
+                            {turn.responding_to && (
+                              <span className="text-[#69665F]">→ {turn.responding_to}</span>
+                            )}
+                          </div>
+                          <p className="leading-relaxed text-[#D8D4CC]">{turn.point}</p>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+
                 <div className="space-y-3">
                   {debate.sharpest_fault_lines.map((fl, i) => (
                     <div key={i} className="rounded-lg border border-[#23262E] bg-[#0E1014] p-3.5">
@@ -527,6 +550,21 @@ export function CouncilWorkspace() {
                           <p className="leading-relaxed text-[#9E9A90]">
                             {memo.core_thesis_assessment}
                           </p>
+                          {memo.reasoning_thread && memo.reasoning_thread.length > 0 && (
+                            <details className="rounded border border-[#23262E] bg-[#121418] p-2.5" open>
+                              <summary className="cursor-pointer font-mono text-[10px] font-semibold tracking-wider text-[#C9A86A] uppercase">
+                                Thread of Thinking ({memo.reasoning_thread.length} steps)
+                              </summary>
+                              <ol className="mt-2 space-y-1.5 border-l border-[#3A352A] pl-3 text-[11px] leading-relaxed text-[#D8D4CC]">
+                                {memo.reasoning_thread.map((thought, idx) => (
+                                  <li key={idx} className="relative">
+                                    <span className="absolute -left-[15px] top-1.5 h-1.5 w-1.5 rounded-full bg-[#C9A86A]" />
+                                    {thought}
+                                  </li>
+                                ))}
+                              </ol>
+                            </details>
+                          )}
                           <div className="rounded border border-[#23262E] bg-[#121418] p-2 text-[11px] text-[#D8D4CC]">
                             <span className="font-semibold text-[#C9A86A]">Improvement:</span>{' '}
                             {memo.suggested_improvement}

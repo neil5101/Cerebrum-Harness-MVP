@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #0b0c0e;
-  --surface: #121418;
-  --surface-elevated: #171a20;
-  --border: #23262e;
-  --border-brass: #3a352a;
+  --bg: #0d0e12;
+  --surface: #13151a;
+  --surface-elevated: #181b22;
+  --border: #252831;
+  --border-brass: #3d3629;
   --text: #f2efe9;
   --text-muted: #9e9a90;
   --brass: #c9a86a;
@@ -15,7 +15,13 @@
 }
 
 body {
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(201, 168, 106, 0.09), transparent 70%),
+    linear-gradient(to right, rgba(201, 168, 106, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(201, 168, 106, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 48px 48px, 48px 48px;
+  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;

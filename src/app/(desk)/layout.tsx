@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/AuthProvider';
 import { DeskNav } from '@/components/DeskNav';
+import { AstrolabePulseLoader } from '@/components/RenaissanceLoaders';
 
 export default function DeskLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -17,8 +18,8 @@ export default function DeskLayout({ children }: { children: React.ReactNode }) 
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#090b0f] text-sm text-[#9aa4b6]">
-        Loading Cerebrium workspace...
+      <div className="flex min-h-screen items-center justify-center">
+        <AstrolabePulseLoader label="OPENING CEREBRIUM WORKSPACE" />
       </div>
     );
   }
@@ -26,7 +27,7 @@ export default function DeskLayout({ children }: { children: React.ReactNode }) 
   if (!user) return null;
 
   return (
-    <div className="min-h-screen bg-[#090b0f]">
+    <div className="min-h-screen">
       <DeskNav />
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">{children}</main>
     </div>

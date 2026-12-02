@@ -182,6 +182,7 @@ export const SchoolMemoSchema = z.object({
   stance: z.enum(['bullish', 'cautious_bull', 'neutral', 'cautious_bear', 'bearish']),
   conviction_1_to_5: z.number().int().min(1).max(5),
   headline_verdict: z.string().min(10).max(200),
+  reasoning_thread: z.array(z.string().min(8)).min(2).max(5).default([]),
   core_thesis_assessment: z.string().min(30).max(900),
   key_evidence_or_gaps: z.array(z.string().min(5)).min(2).max(5),
   blind_spots: z.array(z.string().min(5)).min(1).max(4),
@@ -201,6 +202,15 @@ export const OpenDebateSchema = z.object({
       resolution_status: z.enum(['unresolved', 'leaning_bull', 'leaning_bear', 'conditional']),
     })
   ).min(2).max(5),
+  deliberation_thread: z
+    .array(
+      z.object({
+        speaker: z.enum(SCHOOL_IDS),
+        responding_to: z.string().optional(),
+        point: z.string().min(15).max(450),
+      })
+    )
+    .default([]),
   notable_concessions: z.array(z.string().min(10)).min(1).max(4),
 });
 

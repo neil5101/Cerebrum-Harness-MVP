@@ -17,6 +17,10 @@ function makeMemo(schoolId: SchoolMemo['school_id']): SchoolMemo {
     stance: 'cautious_bull',
     conviction_1_to_5: 4,
     headline_verdict: `${schoolId} sees asymmetric upside if liquidity holds.`,
+    reasoning_thread: [
+      'Framed thesis through primary risk-reward lens.',
+      'Checked attached monitor capex backlog evidence against valuation.',
+    ],
     core_thesis_assessment:
       'Fundamental earnings momentum is supportive, though valuation leaves narrow margin for policy errors.',
     key_evidence_or_gaps: ['Attached monitor finding confirms capex acceleration', 'Missing 2027 FCF bridge'],
@@ -72,6 +76,13 @@ describe('11-School Council Durable Pipeline Seam', () => {
               challengers: ['TALEB', 'MINSKY'],
               exchange: 'Taleb highlights concave left-tail risk if funding spreads widen.',
               resolution_status: 'leaning_bear',
+            },
+          ],
+          deliberation_thread: [
+            {
+              speaker: 'HOWELL',
+              responding_to: 'BUFFETT',
+              point: 'Global liquidity expansion is carrying multiples further than static DCF assumes.',
             },
           ],
           notable_concessions: ['Buffett concedes near-term cash-flow visibility is stronger than prior cycle.'],

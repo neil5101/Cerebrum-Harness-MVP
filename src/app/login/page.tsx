@@ -26,28 +26,41 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#090b0f] px-4">
-      <div className="w-full max-w-sm rounded-xl border border-[#232a37] bg-[#11151d] p-7 shadow-2xl">
-        <div className="mb-6 flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-500/15 text-sm font-bold text-sky-400 ring-1 ring-sky-500/30">
-            CB
-          </span>
-          <div>
-            <h1 className="text-lg font-semibold text-white">Cerebrium</h1>
-            <p className="text-xs text-[#9aa4b6]">Investment Research Workstation</p>
-          </div>
+    <div className="flex min-h-screen items-center justify-center bg-[#0B0C0E] px-4">
+      <div className="relative w-full max-w-sm rounded-xl border border-[#3A352A] bg-[#121418] p-8 shadow-2xl">
+        <span className="pointer-events-none absolute top-2.5 left-2.5 h-3 w-3 border-t border-l border-[#C9A86A]/60" />
+        <span className="pointer-events-none absolute top-2.5 right-2.5 h-3 w-3 border-t border-r border-[#C9A86A]/60" />
+        <span className="pointer-events-none absolute bottom-2.5 left-2.5 h-3 w-3 border-b border-l border-[#C9A86A]/60" />
+        <span className="pointer-events-none absolute right-2.5 bottom-2.5 h-3 w-3 border-r border-b border-[#C9A86A]/60" />
+
+        <div className="mb-7 flex flex-col items-center text-center">
+          <svg viewBox="0 0 48 48" className="mb-3 h-12 w-12 text-[#C9A86A]" fill="none">
+            <circle cx="24" cy="24" r="20" stroke="currentColor" strokeWidth="1" />
+            <rect x="10" y="10" width="28" height="28" stroke="currentColor" strokeOpacity="0.55" strokeWidth="1" />
+            <line x1="24" y1="4" x2="24" y2="44" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1" />
+            <line x1="4" y1="24" x2="44" y2="24" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1" />
+            <circle cx="24" cy="24" r="3" fill="currentColor" />
+          </svg>
+          <h1 className="font-display text-2xl font-semibold tracking-wide text-[#F2EFE9]">
+            Cerebrium
+          </h1>
+          <p className="mt-0.5 font-mono text-[10px] tracking-[0.2em] text-[#9E9A90] uppercase">
+            Investment Research Workstation
+          </p>
         </div>
 
         {!isFirebaseConfigured() && (
-          <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-            Firebase client env vars are not configured yet. Add <code>NEXT_PUBLIC_FIREBASE_*</code> in{' '}
-            <code>.env.local</code>.
+          <div className="mb-4 rounded-lg border border-[#D99B38]/40 bg-[#D99B38]/10 p-3 text-xs text-[#D99B38]">
+            Firebase client env vars are not configured yet.
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#9aa4b6]" htmlFor="username">
+            <label
+              className="mb-1.5 block font-mono text-[10px] tracking-widest text-[#9E9A90] uppercase"
+              htmlFor="username"
+            >
               Username
             </label>
             <input
@@ -58,12 +71,15 @@ export default function LoginPage() {
               placeholder="e.g. pankhil"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="w-full rounded-lg border border-[#232a37] bg-[#090b0f] px-3 py-2 text-sm text-white placeholder-[#596579] focus:border-sky-500 focus:outline-none"
+              className="w-full rounded-lg border border-[#23262E] bg-[#0B0C0E] px-3 py-2 text-sm text-[#F2EFE9] placeholder-[#69665F] focus:border-[#C9A86A] focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#9aa4b6]" htmlFor="password">
+            <label
+              className="mb-1.5 block font-mono text-[10px] tracking-widest text-[#9E9A90] uppercase"
+              htmlFor="password"
+            >
               Password
             </label>
             <input
@@ -73,12 +89,12 @@ export default function LoginPage() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-[#232a37] bg-[#090b0f] px-3 py-2 text-sm text-white placeholder-[#596579] focus:border-sky-500 focus:outline-none"
+              className="w-full rounded-lg border border-[#23262E] bg-[#0B0C0E] px-3 py-2 text-sm text-[#F2EFE9] placeholder-[#69665F] focus:border-[#C9A86A] focus:outline-none"
             />
           </div>
 
           {error && (
-            <p className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+            <p className="rounded-md border border-[#C85A5A]/40 bg-[#C85A5A]/10 px-3 py-2 text-xs text-[#E07A7A]">
               {error}
             </p>
           )}
@@ -86,9 +102,9 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-sky-500 px-4 py-2 text-sm font-medium text-slate-950 transition hover:bg-sky-400 disabled:opacity-50"
+            className="w-full rounded-lg bg-[#C9A86A] px-4 py-2 text-xs font-semibold tracking-wider text-[#0B0C0E] uppercase transition hover:bg-[#D8BA7E] disabled:opacity-50"
           >
-            {submitting ? 'Signing in...' : 'Sign in'}
+            {submitting ? 'Entering Desk...' : 'Sign In'}
           </button>
         </form>
       </div>

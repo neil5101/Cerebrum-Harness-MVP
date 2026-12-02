@@ -64,6 +64,7 @@ Return JSON matching:
   "stance": "bullish" | "cautious_bull" | "neutral" | "cautious_bear" | "bearish",
   "conviction_1_to_5": 1..5,
   "headline_verdict": "...",
+  "reasoning_thread": ["Step 1: framing the thesis through my lens...", "Step 2: testing the evidence and numbers...", "Step 3: weighing the sharpest counter-case...", "Step 4: arriving at my stance and conviction..."],
   "core_thesis_assessment": "...",
   "key_evidence_or_gaps": ["...", "..."],
   "blind_spots": ["..."],
@@ -88,7 +89,7 @@ Return JSON matching:
       systemInstruction: `You are moderating Round 2 (Open Debate / Cross-Examination) of an 11-school investment council.
 Identify the 2–5 sharpest intellectual fault lines across the 11 memos and write direct, substantive school-to-school exchanges (proponents vs. challengers), plus notable concessions where one school's critique forces another to refine its view.
 Be crisp, specific, and grounded strictly in the Round 1 memos.`,
-      prompt: `${formatSubmissionBlock(submission)}\n\nROUND 1 MEMOS (11 SCHOOLS):\n${memoSummary}\n\nReturn JSON: { sharpest_fault_lines: [{ topic, proponents, challengers, exchange, resolution_status }], notable_concessions: [...] }`,
+      prompt: `${formatSubmissionBlock(submission)}\n\nROUND 1 MEMOS (11 SCHOOLS):\n${memoSummary}\n\nReturn JSON: { sharpest_fault_lines: [{ topic, proponents, challengers, exchange, resolution_status }], deliberation_thread: [{ speaker: "<SCHOOL_ID>", responding_to: "<SCHOOL_ID or ALL>", point: "Direct, sharp committee remark..." }], notable_concessions: [...] }`,
       schema: OpenDebateSchema,
       temperature: 0.3,
     });
