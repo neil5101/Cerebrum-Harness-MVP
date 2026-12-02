@@ -18,6 +18,17 @@ export class UnauthorizedError extends Error {
 
 let adminApp: App | null = null;
 
+function normalizePrivateKey(raw: string): string {
+  let key = raw.trim();
+  if (
+    (key.startsWith('"') && key.endsWith('"')) ||
+    (key.startsWith("'") && key.endsWith("'"))
+  ) {
+    key = key.slice(1, -1);
+  }
+  return key.replace(/\\r\\n/g, '\n').replace(/\\n/g, '\n');
+}
+
 function getFirebaseAdminApp(): App {
   if (adminApp) return adminApp;
   const existing = getApps();
@@ -28,7 +39,7 @@ function getFirebaseAdminApp(): App {
 
   const projectId = requireEnv('FIREBASE_PROJECT_ID');
   const clientEmail = requireEnv('FIREBASE_CLIENT_EMAIL');
-  const privateKey = requireEnv('FIREBASE_PRIVATE_KEY').replace(/\\n/g, '\n');
+  const privateKey = normalizePrivateKey(requireEnv('FIREBASE_PRIVATE_KEY'));
 
   adminApp = initializeApp({
     credential: cert({ projectId, clientEmail, privateKey }),
@@ -82,8 +93,17 @@ export async function requireUser(
       username: firebaseEmailToUsername(decoded.email),
       email: decoded.email ?? null,
     };
-  } catch {
-    throw new UnauthorizedError('Invalid or expired Firebase ID token');
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    // Surface server misconfiguration errors (missing env / malformed PEM) instead of masking as 401
+    if (
+      detail.includes('Missing required environment variable') ||
+      detail.includes('Failed to parse private key') ||
+      detail.includes('Invalid PEM')
+    ) {
+      throw new Error(`Firebase Admin config error: ${detail}`);
+    }
+    throw new UnauthorizedError(`Invalid or expired Firebase ID token (${detail})`);
   }
 }
 
