@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUser, UnauthorizedError } from '@/lib/firebase-admin';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
 import { ALLOWED_REGIONS, parseMacroCalendar, type MacroRegion } from '@/lib/macro/parser';
+import { fetchLsegMacroCalendar, isLsegConfigured } from '@/lib/market/lseg';
 
 export async function GET(req: NextRequest) {
   try {
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ events: data ?? [] });
+    return NextResponse.json({ events: data ?? [], lsegConfigured: isLsegConfigured() });
   } catch (err) {
     if (err instanceof UnauthorizedError) {
       return NextResponse.json({ error: err.message }, { status: 401 });
@@ -50,14 +51,36 @@ export async function POST(req: NextRequest) {
   try {
     const user = await requireUser(req);
     const body = (await req.json()) as {
+      action?: 'sync_lseg' | 'upload';
       content?: string;
       format?: 'csv' | 'json';
       filename?: string;
     };
 
+    const supabase = getSupabaseAdmin();
+
+    if (body.action === 'sync_lseg') {
+      if (!isLsegConfigured()) {
+        return NextResponse.json(
+          { error: 'LSEG credentials are not configured yet (set LSEG_APP_KEY + LSEG_USERNAME + LSEG_PASSWORD or LSEG_API_KEY).' },
+          { status: 400 }
+        );
+      }
+      const events = await fetchLsegMacroCalendar();
+      if (events.length > 0) {
+        const { error } = await supabase
+          .from('macro_events')
+          .upsert(events, { onConflict: 'region,event_name,release_at' });
+        if (error) {
+          return NextResponse.json({ error: error.message }, { status: 500 });
+        }
+      }
+      return NextResponse.json({ imported: events.length, source: 'lseg' });
+    }
+
     if (!body.content || (body.format !== 'csv' && body.format !== 'json')) {
       return NextResponse.json(
-        { error: 'Provide { content: string, format: "csv" | "json" }' },
+        { error: 'Provide { content: string, format: "csv" | "json" } or { action: "sync_lseg" }' },
         { status: 400 }
       );
     }
@@ -70,9 +93,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const supabase = getSupabaseAdmin();
-
-    // Archive raw calendar file in Supabase Storage (best-effort if bucket exists)
     const storagePath = `macro-calendars/${user.uid}/${Date.now()}-${body.filename || `calendar.${body.format}`}`;
     await supabase.storage
       .from('uploads')
@@ -99,7 +119,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: err.message }, { status: 401 });
     }
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to upload macro calendar' },
+      { error: err instanceof Error ? err.message : 'Failed to update macro calendar' },
       { status: 500 }
     );
   }

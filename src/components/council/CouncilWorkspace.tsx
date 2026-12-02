@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Scale, RotateCcw, CheckCircle2, XCircle, Loader2, Clock, Sparkles } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
+import { HendecagonCouncilLoader } from '@/components/RenaissanceLoaders';
 import {
   COUNCIL_SCHOOLS,
   type ChairSynthesis,
@@ -37,11 +38,11 @@ interface AttachedEvidenceItem {
 }
 
 const STANCE_COLORS: Record<string, string> = {
-  bullish: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-  cautious_bull: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
-  neutral: 'bg-slate-500/20 text-slate-300 border-slate-500/30',
-  cautious_bear: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-  bearish: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+  bullish: 'bg-[#4FA886]/15 text-[#4FA886] border-[#4FA886]/30',
+  cautious_bull: 'bg-[#4FA886]/10 text-[#72C4A4] border-[#4FA886]/25',
+  neutral: 'bg-[#C9A86A]/15 text-[#C9A86A] border-[#C9A86A]/30',
+  cautious_bear: 'bg-[#D99B38]/15 text-[#D99B38] border-[#D99B38]/30',
+  bearish: 'bg-[#C85A5A]/15 text-[#E07A7A] border-[#C85A5A]/30',
 };
 
 export function CouncilWorkspace() {
@@ -56,6 +57,7 @@ export function CouncilWorkspace() {
   const [activeRun, setActiveRun] = useState<CouncilRunSummary | null>(null);
   const [steps, setSteps] = useState<CouncilStepRow[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const advancingRef = useRef<string | null>(null);
 
   // Pick up Monitor -> Council handoff if present
   useEffect(() => {
@@ -99,18 +101,46 @@ export function CouncilWorkspace() {
     [authFetch]
   );
 
+  // Timeout-proof step-by-step advancement loop: drives /api/council/[id]/advance in fast 3-school batches
+  const driveRunToCompletion = useCallback(
+    async (runId: string) => {
+      if (advancingRef.current === runId) return;
+      advancingRef.current = runId;
+      try {
+        for (let guard = 0; guard < 12; guard++) {
+          const res = await authFetch(`/api/council/${runId}/advance`, { method: 'POST' });
+          const data = (await res.json().catch(() => ({}))) as {
+            run?: CouncilRunSummary;
+            steps?: CouncilStepRow[];
+            hasMore?: boolean;
+            error?: string;
+          };
+          if (!res.ok) {
+            setError(data.error ?? `Council step failed (${res.status})`);
+            break;
+          }
+          if (data.run) setActiveRun(data.run);
+          if (data.steps) setSteps(data.steps);
+          if (!data.hasMore) break;
+        }
+        await loadHistory();
+      } finally {
+        advancingRef.current = null;
+      }
+    },
+    [authFetch, loadHistory]
+  );
+
   useEffect(() => {
     void loadHistory();
   }, [loadHistory]);
 
-  // Poll while a run is actively executing
+  // Resume any selected run that is still in `running` state
   useEffect(() => {
-    if (!activeRun || activeRun.status !== 'running') return;
-    const timer = setInterval(() => {
-      void loadRunDetail(activeRun.id);
-    }, 3000);
-    return () => clearInterval(timer);
-  }, [activeRun, loadRunDetail]);
+    if (activeRun && activeRun.status === 'running' && advancingRef.current !== activeRun.id) {
+      void driveRunToCompletion(activeRun.id);
+    }
+  }, [activeRun, driveRunToCompletion]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -121,10 +151,16 @@ export function CouncilWorkspace() {
         method: 'POST',
         body: JSON.stringify({ thesis, idea, question, attachedEvidence }),
       });
-      const data = (await res.json()) as { run?: CouncilRunSummary; error?: string };
+      const data = (await res.json()) as {
+        run?: CouncilRunSummary;
+        steps?: CouncilStepRow[];
+        error?: string;
+      };
       if (!res.ok || !data.run) throw new Error(data.error ?? 'Failed to start Council');
+      setActiveRun(data.run);
+      setSteps(data.steps ?? []);
       await loadHistory();
-      await loadRunDetail(data.run.id);
+      void driveRunToCompletion(data.run.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to start Council');
     } finally {
@@ -139,12 +175,18 @@ export function CouncilWorkspace() {
       method: 'POST',
       body: JSON.stringify({ stepKeys }),
     });
+    const data = (await res.json().catch(() => ({}))) as {
+      run?: CouncilRunSummary;
+      steps?: CouncilStepRow[];
+      error?: string;
+    };
     if (!res.ok) {
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
       setError(data.error ?? 'Retry failed');
       return;
     }
-    await loadRunDetail(activeRun.id);
+    if (data.run) setActiveRun(data.run);
+    if (data.steps) setSteps(data.steps);
+    void driveRunToCompletion(activeRun.id);
   }
 
   const schoolSteps = COUNCIL_SCHOOLS.map((school) => ({
@@ -161,62 +203,70 @@ export function CouncilWorkspace() {
     null) as ChairSynthesis | null;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+    <div className="grid gap-6 lg:grid-cols-[330px_1fr]">
       {/* Left Rail: Submission Form + History */}
       <aside className="space-y-6">
         <form
           onSubmit={handleSubmit}
-          className="space-y-3.5 rounded-xl border border-[#232a37] bg-[#11151d] p-4"
+          className="space-y-3.5 rounded-xl border border-[#23262E] bg-[#121418] p-5"
         >
-          <div className="flex items-center gap-2">
-            <Scale className="h-4 w-4 text-sky-400" />
-            <h1 className="text-sm font-semibold text-white">Convene 11-School Council</h1>
+          <div className="flex items-center gap-2 border-b border-[#23262E] pb-3">
+            <Scale className="h-4 w-4 text-[#C9A86A]" />
+            <h1 className="font-display text-lg font-semibold text-[#F2EFE9]">
+              Convene the Council
+            </h1>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs text-[#9aa4b6]">Thesis</label>
+            <label className="mb-1 block font-mono text-[10px] tracking-widest text-[#9E9A90] uppercase">
+              Thesis
+            </label>
             <textarea
               required
               rows={3}
               value={thesis}
               onChange={(e) => setThesis(e.target.value)}
               placeholder="Core investment thesis & macro/fundamental rationale..."
-              className="w-full rounded-lg border border-[#232a37] bg-[#090b0f] px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none"
+              className="w-full rounded-lg border border-[#23262E] bg-[#0B0C0E] px-3 py-2 text-xs text-[#F2EFE9] placeholder-[#69665F] focus:border-[#C9A86A] focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs text-[#9aa4b6]">Idea / Expression</label>
+            <label className="mb-1 block font-mono text-[10px] tracking-widest text-[#9E9A90] uppercase">
+              Idea / Expression
+            </label>
             <textarea
               required
               rows={2}
               value={idea}
               onChange={(e) => setIdea(e.target.value)}
               placeholder="Specific trade, asset, or positioning expression..."
-              className="w-full rounded-lg border border-[#232a37] bg-[#090b0f] px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none"
+              className="w-full rounded-lg border border-[#23262E] bg-[#0B0C0E] px-3 py-2 text-xs text-[#F2EFE9] placeholder-[#69665F] focus:border-[#C9A86A] focus:outline-none"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs text-[#9aa4b6]">Key Question for Council</label>
+            <label className="mb-1 block font-mono text-[10px] tracking-widest text-[#9E9A90] uppercase">
+              Key Question
+            </label>
             <textarea
               required
               rows={2}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="What specific risk, timing, or sizing question must the 11 schools stress-test?"
-              className="w-full rounded-lg border border-[#232a37] bg-[#090b0f] px-3 py-2 text-xs text-white focus:border-sky-500 focus:outline-none"
+              placeholder="What risk, timing, or sizing question must the 11 schools stress-test?"
+              className="w-full rounded-lg border border-[#23262E] bg-[#0B0C0E] px-3 py-2 text-xs text-[#F2EFE9] placeholder-[#69665F] focus:border-[#C9A86A] focus:outline-none"
             />
           </div>
 
           {attachedEvidence.length > 0 && (
-            <div className="rounded-lg border border-sky-500/25 bg-sky-500/5 p-2.5 text-[11px] text-sky-200">
+            <div className="rounded-lg border border-[#3A352A] bg-[#C9A86A]/10 p-2.5 text-[11px] text-[#C9A86A]">
               <div className="flex items-center justify-between font-medium">
                 <span>{attachedEvidence.length} Monitor evidence item(s) attached</span>
                 <button
                   type="button"
                   onClick={() => setAttachedEvidence([])}
-                  className="text-[#9aa4b6] hover:text-white"
+                  className="text-[#9E9A90] hover:text-white"
                 >
                   Clear
                 </button>
@@ -225,7 +275,7 @@ export function CouncilWorkspace() {
           )}
 
           {error && (
-            <p className="rounded border border-rose-500/30 bg-rose-500/10 p-2 text-[11px] text-rose-200">
+            <p className="rounded border border-[#C85A5A]/40 bg-[#C85A5A]/10 p-2 text-[11px] text-[#E07A7A]">
               {error}
             </p>
           )}
@@ -233,19 +283,19 @@ export function CouncilWorkspace() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-sky-500 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-sky-400 disabled:opacity-50"
+            className="w-full rounded-lg bg-[#C9A86A] px-3 py-2 text-xs font-semibold tracking-wide text-[#0B0C0E] transition hover:bg-[#D8BA7E] disabled:opacity-50"
           >
             {submitting ? 'Convening 11 Schools...' : 'Run 11-School Council'}
           </button>
         </form>
 
         {/* Saved Session History */}
-        <div className="rounded-xl border border-[#232a37] bg-[#11151d] p-4">
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-[#9aa4b6]">
-            Session History
+        <div className="rounded-xl border border-[#23262E] bg-[#121418] p-4">
+          <h2 className="mb-3 font-mono text-[10px] font-semibold tracking-[0.18em] text-[#9E9A90] uppercase">
+            Deliberation Ledger
           </h2>
           {history.length === 0 ? (
-            <p className="text-xs text-[#7c879b]">No saved Council sessions yet.</p>
+            <p className="text-xs text-[#69665F]">No saved Council sessions yet.</p>
           ) : (
             <div className="space-y-2">
               {history.map((run) => (
@@ -255,12 +305,12 @@ export function CouncilWorkspace() {
                   onClick={() => void loadRunDetail(run.id)}
                   className={`w-full rounded-lg border p-2.5 text-left transition ${
                     activeRun?.id === run.id
-                      ? 'border-sky-500/50 bg-[#171c26]'
-                      : 'border-[#232a37] bg-[#0c0f15] hover:border-[#323d52]'
+                      ? 'border-[#C9A86A]/60 bg-[#171A20]'
+                      : 'border-[#23262E] bg-[#0E1014] hover:border-[#3A352A]'
                   }`}
                 >
-                  <div className="line-clamp-2 text-xs font-medium text-white">{run.idea}</div>
-                  <div className="mt-1 flex items-center justify-between text-[10px] text-[#7c879b]">
+                  <div className="line-clamp-2 text-xs font-medium text-[#F2EFE9]">{run.idea}</div>
+                  <div className="mt-1 flex items-center justify-between font-mono text-[10px] text-[#69665F]">
                     <span className="uppercase">{run.status.replace('_', ' ')}</span>
                     <span>{new Date(run.created_at).toLocaleDateString()}</span>
                   </div>
@@ -271,76 +321,85 @@ export function CouncilWorkspace() {
         </div>
       </aside>
 
-      {/* Main Panel: Chair Synthesis, Open Debate, and 11 Schools */}
+      {/* Main Chamber */}
       <section className="space-y-6">
         {!activeRun ? (
-          <div className="rounded-xl border border-dashed border-[#232a37] bg-[#11151d] p-12 text-center">
-            <Scale className="mx-auto mb-3 h-7 w-7 text-sky-400/70" />
-            <h2 className="text-sm font-semibold text-white">11-School Investment Council</h2>
-            <p className="mx-auto mt-1 max-w-md text-xs text-[#9aa4b6]">
-              Submit a Thesis, Idea, and Question on the left. All 11 schools (Buffett, Dalio,
-              Hasbrouck, Howell, Kahneman, Krugman, Minsky, Shiller, Simons, Soros, Taleb) will
-              evaluate independently, debate fault lines, and deliver a Chair Synthesis.
+          <div className="rounded-xl border border-[#23262E] bg-[#121418] p-12 text-center">
+            <HendecagonCouncilLoader steps={[]} />
+            <h2 className="font-display mt-4 text-xl font-semibold text-[#F2EFE9]">
+              11-School Investment Council
+            </h2>
+            <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#9E9A90]">
+              Submit a Thesis, Idea, and Question on the left. Buffett, Dalio, Hasbrouck, Howell,
+              Kahneman, Krugman, Minsky, Shiller, Simons, Soros, and Taleb will evaluate
+              independently, debate fault lines, and deliver a Chair Synthesis.
             </p>
           </div>
         ) : (
           <>
-            {/* Chair Synthesis (Round 3) */}
+            {/* Live Hendecagon Progress Ring */}
+            <HendecagonCouncilLoader steps={steps} />
+
+            {/* Chair Synthesis Monograph (Round 3) */}
             {synthesis && (
-              <div className="rounded-xl border border-sky-500/30 bg-gradient-to-br from-sky-500/10 via-[#11151d] to-[#0c0f15] p-5">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="rounded-xl border border-[#3A352A] bg-[#121418] p-6">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#23262E] pb-3">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-sky-400" />
-                    <h2 className="text-base font-semibold text-white">
+                    <Sparkles className="h-4 w-4 text-[#C9A86A]" />
+                    <h2 className="font-display text-xl font-semibold text-[#F2EFE9]">
                       Chair Synthesis &amp; Improvements
                     </h2>
                   </div>
-                  <span className="rounded-full bg-sky-500/20 px-3 py-1 text-xs font-semibold uppercase text-sky-200">
-                    Verdict: {synthesis.overall_verdict.replace(/_/g, ' ')}
+                  <span className="rounded-full border border-[#C9A86A]/40 bg-[#C9A86A]/15 px-3 py-1 font-mono text-[11px] font-semibold uppercase text-[#C9A86A]">
+                    {synthesis.overall_verdict.replace(/_/g, ' ')}
                   </span>
                 </div>
 
-                <p className="text-sm leading-relaxed text-[#e2e8f0]">
+                <p className="text-sm leading-relaxed text-[#E7E3DC]">
                   {synthesis.executive_summary}
                 </p>
 
                 <div className="mt-4 grid grid-cols-4 gap-2 text-center text-xs">
-                  <div className="rounded-lg border border-[#232a37] bg-[#0c0f15] p-2.5">
-                    <div className="text-[10px] text-[#7c879b]">Bullish</div>
-                    <div className="tabular-nums text-base font-semibold text-emerald-400">
+                  <div className="rounded-lg border border-[#23262E] bg-[#0E1014] p-2.5">
+                    <div className="font-mono text-[10px] text-[#69665F] uppercase">Bullish</div>
+                    <div className="tabular-nums mt-0.5 text-base font-semibold text-[#4FA886]">
                       {synthesis.conviction_tally.bullish}
                     </div>
                   </div>
-                  <div className="rounded-lg border border-[#232a37] bg-[#0c0f15] p-2.5">
-                    <div className="text-[10px] text-[#7c879b]">Neutral</div>
-                    <div className="tabular-nums text-base font-semibold text-slate-300">
+                  <div className="rounded-lg border border-[#23262E] bg-[#0E1014] p-2.5">
+                    <div className="font-mono text-[10px] text-[#69665F] uppercase">Neutral</div>
+                    <div className="tabular-nums mt-0.5 text-base font-semibold text-[#C9A86A]">
                       {synthesis.conviction_tally.neutral}
                     </div>
                   </div>
-                  <div className="rounded-lg border border-[#232a37] bg-[#0c0f15] p-2.5">
-                    <div className="text-[10px] text-[#7c879b]">Bearish</div>
-                    <div className="tabular-nums text-base font-semibold text-rose-400">
+                  <div className="rounded-lg border border-[#23262E] bg-[#0E1014] p-2.5">
+                    <div className="font-mono text-[10px] text-[#69665F] uppercase">Bearish</div>
+                    <div className="tabular-nums mt-0.5 text-base font-semibold text-[#C85A5A]">
                       {synthesis.conviction_tally.bearish}
                     </div>
                   </div>
-                  <div className="rounded-lg border border-[#232a37] bg-[#0c0f15] p-2.5">
-                    <div className="text-[10px] text-[#7c879b]">Avg Conviction</div>
-                    <div className="tabular-nums text-base font-semibold text-sky-300">
+                  <div className="rounded-lg border border-[#23262E] bg-[#0E1014] p-2.5">
+                    <div className="font-mono text-[10px] text-[#69665F] uppercase">Conviction</div>
+                    <div className="tabular-nums mt-0.5 text-base font-semibold text-[#F2EFE9]">
                       {synthesis.conviction_tally.average_conviction.toFixed(1)}/5
                     </div>
                   </div>
                 </div>
 
                 <div className="mt-4 grid gap-3 md:grid-cols-2">
-                  <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
-                    <div className="mb-1 text-xs font-semibold text-emerald-300">Steelman Bull</div>
-                    <p className="text-xs leading-relaxed text-[#cbd5e1]">
+                  <div className="rounded-lg border border-[#4FA886]/25 bg-[#4FA886]/5 p-3.5">
+                    <div className="mb-1 font-mono text-[10px] font-semibold tracking-wider text-[#4FA886] uppercase">
+                      Steelman Bull
+                    </div>
+                    <p className="text-xs leading-relaxed text-[#D8D4CC]">
                       {synthesis.steelman_bull}
                     </p>
                   </div>
-                  <div className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-3">
-                    <div className="mb-1 text-xs font-semibold text-rose-300">Steelman Bear</div>
-                    <p className="text-xs leading-relaxed text-[#cbd5e1]">
+                  <div className="rounded-lg border border-[#C85A5A]/25 bg-[#C85A5A]/5 p-3.5">
+                    <div className="mb-1 font-mono text-[10px] font-semibold tracking-wider text-[#E07A7A] uppercase">
+                      Steelman Bear
+                    </div>
+                    <p className="text-xs leading-relaxed text-[#D8D4CC]">
                       {synthesis.steelman_bear}
                     </p>
                   </div>
@@ -348,20 +407,20 @@ export function CouncilWorkspace() {
 
                 <div className="mt-4 grid gap-4 md:grid-cols-2">
                   <div>
-                    <h3 className="mb-1.5 text-xs font-semibold text-white">
+                    <h3 className="mb-1.5 font-mono text-[10px] font-semibold tracking-wider text-[#C9A86A] uppercase">
                       Concrete Thesis Improvements
                     </h3>
-                    <ul className="list-disc space-y-1 pl-4 text-xs text-[#cbd5e1]">
+                    <ul className="list-disc space-y-1 pl-4 text-xs text-[#D8D4CC]">
                       {synthesis.concrete_thesis_improvements.map((item, i) => (
                         <li key={i}>{item}</li>
                       ))}
                     </ul>
                   </div>
                   <div>
-                    <h3 className="mb-1.5 text-xs font-semibold text-white">
-                      Falsification Triggers &amp; Next Checks
+                    <h3 className="mb-1.5 font-mono text-[10px] font-semibold tracking-wider text-[#C9A86A] uppercase">
+                      Falsification Triggers
                     </h3>
-                    <ul className="list-disc space-y-1 pl-4 text-xs text-[#cbd5e1]">
+                    <ul className="list-disc space-y-1 pl-4 text-xs text-[#D8D4CC]">
                       {synthesis.falsification_triggers.map((item, i) => (
                         <li key={i}>{item}</li>
                       ))}
@@ -373,20 +432,20 @@ export function CouncilWorkspace() {
 
             {/* Open Debate (Round 2) */}
             {debate && (
-              <div className="rounded-xl border border-[#232a37] bg-[#11151d] p-5">
-                <h2 className="mb-3 text-sm font-semibold text-white">
+              <div className="rounded-xl border border-[#23262E] bg-[#121418] p-5">
+                <h2 className="font-display mb-3 text-lg font-semibold text-[#F2EFE9]">
                   Round 2 — Open Debate &amp; Fault Lines
                 </h2>
                 <div className="space-y-3">
                   {debate.sharpest_fault_lines.map((fl, i) => (
-                    <div key={i} className="rounded-lg border border-[#232a37] bg-[#0c0f15] p-3.5">
+                    <div key={i} className="rounded-lg border border-[#23262E] bg-[#0E1014] p-3.5">
                       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-white">{fl.topic}</span>
-                        <span className="text-[10px] uppercase text-[#9aa4b6]">
+                        <span className="text-xs font-semibold text-[#F2EFE9]">{fl.topic}</span>
+                        <span className="font-mono text-[10px] text-[#C9A86A] uppercase">
                           {fl.proponents.join(', ')} vs. {fl.challengers.join(', ')}
                         </span>
                       </div>
-                      <p className="text-xs leading-relaxed text-[#cbd5e1]">{fl.exchange}</p>
+                      <p className="text-xs leading-relaxed text-[#D8D4CC]">{fl.exchange}</p>
                     </div>
                   ))}
                 </div>
@@ -394,21 +453,21 @@ export function CouncilWorkspace() {
             )}
 
             {/* Round 1: All 11 Schools */}
-            <div className="rounded-xl border border-[#232a37] bg-[#11151d] p-5">
+            <div className="rounded-xl border border-[#23262E] bg-[#121418] p-5">
               <div className="mb-4 flex items-center justify-between">
                 <div>
-                  <h2 className="text-sm font-semibold text-white">
+                  <h2 className="font-display text-lg font-semibold text-[#F2EFE9]">
                     Round 1 — 11 Schools of Thought
                   </h2>
-                  <p className="text-[11px] text-[#7c879b]">
-                    Model: {activeRun.model_id} · Status: {activeRun.status.replace('_', ' ')}
+                  <p className="font-mono text-[10px] text-[#69665F]">
+                    MODEL: {activeRun.model_id} · STATUS: {activeRun.status.replace('_', ' ').toUpperCase()}
                   </p>
                 </div>
                 {activeRun.status === 'partial_failure' && (
                   <button
                     type="button"
                     onClick={() => void handleRetry()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/20"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#D99B38]/40 bg-[#D99B38]/10 px-3 py-1.5 text-xs font-medium text-[#D99B38] hover:bg-[#D99B38]/20"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Retry Failed Steps
@@ -423,57 +482,57 @@ export function CouncilWorkspace() {
                   return (
                     <div
                       key={school.id}
-                      className="rounded-lg border border-[#232a37] bg-[#0c0f15] p-4"
+                      className="rounded-lg border border-[#23262E] bg-[#0E1014] p-4"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="text-xs font-semibold text-white">{school.name}</div>
-                          <div className="text-[11px] text-[#7c879b]">{school.tradition}</div>
+                          <div className="text-xs font-semibold text-[#F2EFE9]">{school.name}</div>
+                          <div className="text-[11px] text-[#69665F]">{school.tradition}</div>
                         </div>
 
                         {step?.status === 'completed' && memo ? (
                           <span
-                            className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                            className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
                               STANCE_COLORS[memo.stance] ?? ''
                             }`}
                           >
                             {memo.stance.replace('_', ' ')} · {memo.conviction_1_to_5}/5
                           </span>
                         ) : step?.status === 'running' ? (
-                          <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+                          <Loader2 className="h-4 w-4 animate-spin text-[#C9A86A]" />
                         ) : step?.status === 'failed' ? (
                           <button
                             type="button"
                             onClick={() => void handleRetry([school.id])}
-                            className="inline-flex items-center gap-1 rounded bg-rose-500/15 px-2 py-0.5 text-[10px] font-medium text-rose-300 hover:bg-rose-500/25"
+                            className="inline-flex items-center gap-1 rounded bg-[#C85A5A]/15 px-2 py-0.5 text-[10px] font-medium text-[#E07A7A] hover:bg-[#C85A5A]/25"
                           >
                             <XCircle className="h-3 w-3" />
                             Retry
                           </button>
                         ) : (
-                          <Clock className="h-4 w-4 text-[#5e697d]" />
+                          <Clock className="h-4 w-4 text-[#69665F]" />
                         )}
                       </div>
 
                       {step?.status === 'failed' && step.error && (
-                        <p className="mt-2 text-[11px] text-rose-300">{step.error}</p>
+                        <p className="mt-2 font-mono text-[10px] text-[#E07A7A]">{step.error}</p>
                       )}
 
                       {memo && (
                         <div className="mt-3 space-y-2 text-xs">
-                          <div className="flex items-start gap-1.5 font-medium text-white">
-                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-400" />
+                          <div className="flex items-start gap-1.5 font-medium text-[#F2EFE9]">
+                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C9A86A]" />
                             <span>{memo.headline_verdict}</span>
                           </div>
-                          <p className="leading-relaxed text-[#9aa4b6]">
+                          <p className="leading-relaxed text-[#9E9A90]">
                             {memo.core_thesis_assessment}
                           </p>
-                          <div className="rounded bg-[#11151d] p-2 text-[11px] text-[#cbd5e1]">
-                            <span className="font-semibold text-sky-300">Improvement:</span>{' '}
+                          <div className="rounded border border-[#23262E] bg-[#121418] p-2 text-[11px] text-[#D8D4CC]">
+                            <span className="font-semibold text-[#C9A86A]">Improvement:</span>{' '}
                             {memo.suggested_improvement}
                           </div>
-                          <div className="text-[11px] text-[#7c879b]">
-                            <span className="font-semibold text-[#9aa4b6]">Falsification:</span>{' '}
+                          <div className="text-[11px] text-[#69665F]">
+                            <span className="font-semibold text-[#9E9A90]">Falsification:</span>{' '}
                             {memo.falsification_trigger}
                           </div>
                         </div>

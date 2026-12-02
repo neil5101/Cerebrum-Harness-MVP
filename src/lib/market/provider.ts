@@ -1,7 +1,11 @@
 import yahooFinance from 'yahoo-finance2';
 import { CORE_INSTRUMENTS, type InstrumentDefinition } from '@/lib/market/instruments';
 import { computeMarketMetrics, type DailyBar } from '@/lib/market/zscore';
-import { getOptionalEnv } from '@/lib/env';
+import {
+  fetchLsegDailyHistory,
+  fetchLsegLiveQuotes,
+  isLsegConfigured,
+} from '@/lib/market/lseg';
 
 export interface MarketSnapshotRecord {
   symbol: string;
@@ -24,10 +28,6 @@ export interface MarketDataProvider {
   fetchDailyHistory(instrument: InstrumentDefinition, days: number): Promise<DailyBar[]>;
 }
 
-/**
- * Default Vercel-native provider using yahoo-finance2 (Node equivalent of yfinance).
- * Falls back to public FRED CSV for 2Y/10Y Treasury yields when Yahoo fails.
- */
 async function fetchFredSeries(seriesId: string): Promise<DailyBar[]> {
   const url = `https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(seriesId)}`;
   const res = await fetch(url, { next: { revalidate: 3600 } });
@@ -68,33 +68,15 @@ const yahooProvider: MarketDataProvider = {
   },
 };
 
-/**
- * Pluggable LSEG REST adapter seam. Activated automatically when LSEG_API_BASE_URL + LSEG_API_KEY are set.
- */
 const lsegProvider: MarketDataProvider = {
   name: 'lseg',
   async fetchDailyHistory(instrument, days) {
-    const baseUrl = getOptionalEnv('LSEG_API_BASE_URL');
-    const apiKey = getOptionalEnv('LSEG_API_KEY');
-    if (!baseUrl || !apiKey) {
-      throw new Error('LSEG API credentials not configured');
-    }
-    const res = await fetch(
-      `${baseUrl.replace(/\/$/, '')}/timeseries?ric=${encodeURIComponent(instrument.lsegRic)}&days=${days}`,
-      {
-        headers: { Authorization: `Bearer ${apiKey}` },
-      }
-    );
-    if (!res.ok) {
-      throw new Error(`LSEG timeseries error (${res.status}) for ${instrument.lsegRic}`);
-    }
-    const payload = (await res.json()) as { bars?: DailyBar[] };
-    return payload.bars ?? [];
+    return fetchLsegDailyHistory(instrument, Math.min(days, 300));
   },
 };
 
 export function getActiveMarketProvider(): MarketDataProvider {
-  if (getOptionalEnv('LSEG_API_BASE_URL') && getOptionalEnv('LSEG_API_KEY')) {
+  if (isLsegConfigured()) {
     return lsegProvider;
   }
   return yahooProvider;
@@ -105,6 +87,14 @@ export async function fetchAllMarketSnapshots(
 ): Promise<MarketSnapshotRecord[]> {
   const fetchedAt = new Date().toISOString();
 
+  // If LSEG is configured, also pull live intraday quotes in one batch call
+  let liveLsegQuotes = new Map<string, { price: number; asOf: string }>();
+  if (provider.name === 'lseg') {
+    liveLsegQuotes = await fetchLsegLiveQuotes(CORE_INSTRUMENTS.map((i) => i.lsegRic)).catch(
+      () => new Map()
+    );
+  }
+
   const results = await Promise.all(
     CORE_INSTRUMENTS.map(async (inst): Promise<MarketSnapshotRecord> => {
       let bars: DailyBar[] = [];
@@ -113,8 +103,16 @@ export async function fetchAllMarketSnapshots(
       try {
         bars = await provider.fetchDailyHistory(inst, 400);
       } catch {
-        // Fallback to FRED for US Treasury yields if Yahoo 2YY=F / ^TNX fails
-        if (inst.fredSeriesId) {
+        // Fallback: if LSEG failed for one RIC, try Yahoo; if Yahoo failed for rates, try FRED
+        if (provider.name === 'lseg') {
+          try {
+            bars = await yahooProvider.fetchDailyHistory(inst, 400);
+            usedProvider = 'yahoo';
+          } catch {
+            bars = [];
+          }
+        }
+        if (bars.length === 0 && inst.fredSeriesId) {
           try {
             bars = await fetchFredSeries(inst.fredSeriesId);
             usedProvider = 'fred';
@@ -122,6 +120,19 @@ export async function fetchAllMarketSnapshots(
             bars = [];
           }
         }
+      }
+
+      // Overlay live intraday LSEG quote onto today's bar if available
+      const liveQuote = liveLsegQuotes.get(inst.lsegRic);
+      if (liveQuote && bars.length > 0) {
+        const todayStr = liveQuote.asOf.slice(0, 10);
+        const lastBar = bars[bars.length - 1]!;
+        if (lastBar.date === todayStr) {
+          bars[bars.length - 1] = { date: todayStr, close: liveQuote.price };
+        } else {
+          bars.push({ date: todayStr, close: liveQuote.price });
+        }
+        usedProvider = 'lseg';
       }
 
       if (bars.length === 0) {
@@ -162,7 +173,7 @@ export async function fetchAllMarketSnapshots(
         is_outlier: metrics.isOutlier,
         is_stale: isStale,
         provider: usedProvider,
-        as_of: metrics.asOf ? `${metrics.asOf}T00:00:00Z` : null,
+        as_of: liveQuote?.asOf ?? (metrics.asOf ? `${metrics.asOf}T00:00:00Z` : null),
         fetched_at: fetchedAt,
       };
     })

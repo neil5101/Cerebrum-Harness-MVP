@@ -22,14 +22,19 @@ export function DeskNav() {
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#232a37] bg-[#090b0f]/90 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-[#23262e] bg-[#0b0c0e]/95 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-7">
           <Link href="/today" className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-sky-500/15 text-xs font-bold tracking-wider text-sky-400 ring-1 ring-sky-500/30">
-              CB
+            {/* Minimalist Renaissance Vitruvian Emblem */}
+            <svg viewBox="0 0 28 28" className="h-7 w-7 text-[#C9A86A]" fill="none">
+              <circle cx="14" cy="14" r="12" stroke="currentColor" strokeWidth="1" />
+              <rect x="6.5" y="6.5" width="15" height="15" stroke="currentColor" strokeOpacity="0.65" strokeWidth="1" />
+              <circle cx="14" cy="14" r="2" fill="currentColor" />
+            </svg>
+            <span className="font-display text-lg font-semibold tracking-wide text-[#F2EFE9]">
+              Cerebrium
             </span>
-            <span className="text-sm font-semibold tracking-tight text-white">Cerebrium</span>
           </Link>
 
           <nav className="flex items-center gap-1" aria-label="Workspace">
@@ -39,13 +44,13 @@ export function DeskNav() {
                 <Link
                   key={href}
                   href={href}
-                  className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                  className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium tracking-wide transition-colors ${
                     active
-                      ? 'bg-[#171c26] text-white ring-1 ring-[#2a3344]'
-                      : 'text-[#9aa4b6] hover:bg-[#11151d] hover:text-white'
+                      ? 'border border-[#3A352A] bg-[#14161B] text-[#C9A86A]'
+                      : 'text-[#9E9A90] hover:bg-[#121418] hover:text-[#F2EFE9]'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-3.5 w-3.5" />
                   {label}
                 </Link>
               );
@@ -55,14 +60,14 @@ export function DeskNav() {
 
         <div className="flex items-center gap-3">
           {user && (
-            <span className="rounded-full bg-[#11151d] px-2.5 py-1 text-xs font-medium text-[#9aa4b6] ring-1 ring-[#232a37]">
+            <span className="rounded-full border border-[#23262E] bg-[#121418] px-2.5 py-1 font-mono text-[11px] text-[#9E9A90]">
               @{user.username}
             </span>
           )}
           <button
             type="button"
             onClick={handleLogout}
-            className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#9aa4b6] hover:bg-[#171c26] hover:text-white"
+            className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#9E9A90] hover:bg-[#121418] hover:text-[#F2EFE9]"
           >
             <LogOut className="h-3.5 w-3.5" />
             Sign out

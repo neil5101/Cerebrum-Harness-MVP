@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser, UnauthorizedError } from '@/lib/firebase-admin';
 import { getSupabaseAdmin } from '@/lib/supabase-admin';
-import { getOptionalEnv } from '@/lib/env';
-import { inngest } from '@/lib/inngest/client';
-import { SCHOOL_IDS, type SchoolMemo } from '@/lib/council/schools';
-import { geminiCouncilAdapter, runCouncilOrchestration } from '@/lib/council/engine';
 
+/**
+ * Resets targeted failed steps (or all failed steps) back to `pending`
+ * and sets the run back to `running` so the client's /advance loop retries only those steps.
+ */
 export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -27,89 +27,35 @@ export async function POST(
       return NextResponse.json({ error: 'Council run not found' }, { status: 404 });
     }
 
-    const { data: failedSteps } = await supabase
+    let query = supabase
       .from('council_steps')
-      .select('step_key, step_type')
-      .eq('run_id', id)
-      .eq('status', 'failed');
+      .update({ status: 'pending', error: null, updated_at: new Date().toISOString() })
+      .eq('run_id', id);
 
-    const requested = body.stepKeys?.length
-      ? body.stepKeys
-      : (failedSteps ?? []).map((s) => s.step_key as string);
-
-    const schoolKeys = requested.filter((k) => (SCHOOL_IDS as readonly string[]).includes(k));
-
-    await supabase
-      .from('council_runs')
-      .update({ status: 'running', updated_at: new Date().toISOString() })
-      .eq('id', id);
-
-    if (getOptionalEnv('INNGEST_EVENT_KEY')) {
-      try {
-        await inngest.send({
-          name: 'cerebrium/council.run',
-          data: { runId: id, onlySchoolKeys: schoolKeys },
-        });
-        return NextResponse.json({ queued: true, retrying: requested }, { status: 202 });
-      } catch (inngestErr) {
-        console.warn('[council.retry] Inngest dispatch failed, falling back to direct execution:', inngestErr);
-      }
+    if (body.stepKeys && body.stepKeys.length > 0) {
+      query = query.in('step_key', body.stepKeys);
+    } else {
+      query = query.eq('status', 'failed');
     }
 
-    const outcome = await runCouncilOrchestration({
-      submission: {
-        thesis: run.thesis,
-        idea: run.idea,
-        question: run.question,
-        attachedEvidence: Array.isArray(run.attached_evidence_json) ? run.attached_evidence_json : [],
-      },
-      adapter: geminiCouncilAdapter,
-      onlySchoolKeys: schoolKeys,
-      persistence: {
-        async markStepRunning(stepKey) {
-          await supabase
-            .from('council_steps')
-            .update({ status: 'running', error: null, updated_at: new Date().toISOString() })
-            .eq('run_id', id)
-            .eq('step_key', stepKey);
-        },
-        async markStepCompleted(stepKey, output) {
-          await supabase
-            .from('council_steps')
-            .update({ status: 'completed', output_json: output, error: null, updated_at: new Date().toISOString() })
-            .eq('run_id', id)
-            .eq('step_key', stepKey);
-        },
-        async markStepFailed(stepKey, errorMessage) {
-          await supabase
-            .from('council_steps')
-            .update({ status: 'failed', error: errorMessage, updated_at: new Date().toISOString() })
-            .eq('run_id', id)
-            .eq('step_key', stepKey);
-        },
-        async getCompletedSchoolMemos() {
-          const { data } = await supabase
-            .from('council_steps')
-            .select('output_json')
-            .eq('run_id', id)
-            .eq('step_type', 'school')
-            .eq('status', 'completed');
-          return (data ?? []).map((r) => r.output_json as SchoolMemo);
-        },
-      },
-    });
+    const { error: resetErr } = await query;
+    if (resetErr) {
+      return NextResponse.json({ error: resetErr.message }, { status: 500 });
+    }
 
-    await supabase
+    const { data: updatedRun, error: runErr } = await supabase
       .from('council_runs')
-      .update({
-        status: outcome.status,
-        debate_json: outcome.debate ?? run.debate_json,
-        synthesis_json: outcome.synthesis ?? run.synthesis_json,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', id);
+      .update({ status: 'running', updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('*')
+      .single();
 
-    return NextResponse.json({ status: outcome.status, failedSchools: outcome.failedSchools });
+    if (runErr) {
+      return NextResponse.json({ error: runErr.message }, { status: 500 });
+    }
+
+    const { data: steps } = await supabase.from('council_steps').select('*').eq('run_id', id);
+    return NextResponse.json({ run: updatedRun, steps: steps ?? [] });
   } catch (err) {
     if (err instanceof UnauthorizedError) {
       return NextResponse.json({ error: err.message }, { status: 401 });

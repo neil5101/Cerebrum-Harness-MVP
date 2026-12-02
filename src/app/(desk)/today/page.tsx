@@ -14,6 +14,7 @@ export default function TodayPage() {
   const { authFetch } = useAuth();
   const [snapshots, setSnapshots] = useState<MarketSnapshotView[]>([]);
   const [refreshingMarkets, setRefreshingMarkets] = useState(false);
+  const [streaming, setStreaming] = useState(false);
 
   const [macroEvents, setMacroEvents] = useState<MacroEventView[]>([]);
   const [macroRegion, setMacroRegion] = useState('ALL');
@@ -32,6 +33,32 @@ export default function TodayPage() {
       setSnapshots(data.snapshots ?? []);
     }
   }, [authFetch]);
+
+  const pullStreamTick = useCallback(async () => {
+    try {
+      const res = await authFetch('/api/markets/stream');
+      if (!res.ok) return;
+      const text = await res.text();
+      const dataLine = text
+        .split('\n')
+        .find((l) => l.startsWith('data: '));
+      if (dataLine) {
+        const payload = JSON.parse(dataLine.slice(6)) as { snapshots?: MarketSnapshotView[] };
+        if (payload.snapshots) setSnapshots(payload.snapshots);
+      }
+    } catch {
+      // Non-fatal stream tick error
+    }
+  }, [authFetch]);
+
+  useEffect(() => {
+    if (!streaming) return;
+    void pullStreamTick();
+    const timer = setInterval(() => {
+      void pullStreamTick();
+    }, 20_000);
+    return () => clearInterval(timer);
+  }, [streaming, pullStreamTick]);
 
   const loadMacro = useCallback(async () => {
     const params = new URLSearchParams({ range: macroRange });
@@ -113,12 +140,22 @@ export default function TodayPage() {
     await loadMacro();
   }
 
+  async function handleSyncLsegMacro() {
+    const res = await authFetch('/api/macro', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'sync_lseg' }),
+    });
+    const data = (await res.json()) as { error?: string };
+    if (!res.ok) throw new Error(data.error ?? 'LSEG macro sync failed');
+    await loadMacro();
+  }
+
   return (
     <div className="space-y-6">
-      <div className="flex items-end justify-between">
+      <div className="flex items-end justify-between border-b border-[#23262E] pb-3">
         <div>
-          <h1 className="text-xl font-semibold text-white">Today&apos;s Briefing</h1>
-          <p className="text-xs text-[#9aa4b6]">
+          <h1 className="font-display text-2xl font-semibold text-[#F2EFE9]">Today&apos;s Broadsheet</h1>
+          <p className="font-mono text-[11px] tracking-widest text-[#9E9A90] uppercase">
             {new Date().toLocaleDateString('en-US', {
               weekday: 'long',
               month: 'long',
@@ -130,7 +167,7 @@ export default function TodayPage() {
       </div>
 
       {error && (
-        <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+        <div className="rounded-lg border border-[#C85A5A]/40 bg-[#C85A5A]/10 px-4 py-2.5 text-xs text-[#E07A7A]">
           {error}
         </div>
       )}
@@ -138,6 +175,8 @@ export default function TodayPage() {
       <MarketPulseGrid
         snapshots={snapshots}
         refreshing={refreshingMarkets}
+        streaming={streaming}
+        onToggleStream={() => setStreaming((prev) => !prev)}
         onRefresh={handleRefreshMarkets}
       />
 
@@ -148,6 +187,7 @@ export default function TodayPage() {
         onRegionChange={setMacroRegion}
         onRangeChange={setMacroRange}
         onUploadFile={handleUploadMacro}
+        onSyncLseg={handleSyncLsegMacro}
       />
 
       <CuratedDevelopments
