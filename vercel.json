@@ -7,6 +7,9 @@
     "src/app/api/council/**": {
       "maxDuration": 60
     },
+    "src/app/api/monitors/**": {
+      "maxDuration": 60
+    },
     "src/app/api/markets/route.ts": {
       "maxDuration": 60
     },

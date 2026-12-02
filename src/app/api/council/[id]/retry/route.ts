@@ -45,11 +45,15 @@ export async function POST(
       .eq('id', id);
 
     if (getOptionalEnv('INNGEST_EVENT_KEY')) {
-      await inngest.send({
-        name: 'cerebrium/council.run',
-        data: { runId: id, onlySchoolKeys: schoolKeys },
-      });
-      return NextResponse.json({ queued: true, retrying: requested }, { status: 202 });
+      try {
+        await inngest.send({
+          name: 'cerebrium/council.run',
+          data: { runId: id, onlySchoolKeys: schoolKeys },
+        });
+        return NextResponse.json({ queued: true, retrying: requested }, { status: 202 });
+      } catch (inngestErr) {
+        console.warn('[council.retry] Inngest dispatch failed, falling back to direct execution:', inngestErr);
+      }
     }
 
     const outcome = await runCouncilOrchestration({

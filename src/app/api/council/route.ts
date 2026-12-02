@@ -107,13 +107,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: stepsErr.message }, { status: 500 });
     }
 
-    // Prefer durable Inngest execution in production
+    // Prefer durable Inngest execution in production, falling back to direct execution if Inngest env isn't synced yet
     if (getOptionalEnv('INNGEST_EVENT_KEY')) {
-      await inngest.send({
-        name: 'cerebrium/council.run',
-        data: { runId: run.id },
-      });
-      return NextResponse.json({ run, queued: true }, { status: 202 });
+      try {
+        await inngest.send({
+          name: 'cerebrium/council.run',
+          data: { runId: run.id },
+        });
+        return NextResponse.json({ run, queued: true }, { status: 202 });
+      } catch (inngestErr) {
+        console.warn('[council.run] Inngest dispatch failed, falling back to direct execution:', inngestErr);
+      }
     }
 
     // Direct execution fallback for local dev without Inngest server
