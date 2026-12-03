@@ -149,7 +149,7 @@ export function parseMacroCalendar(
 
   for (let i = 1; i < lines.length; i++) {
     const fields = parseCsvLine(lines[i]!);
-    const rawRegion = col(fields, ['region', 'country', 'economy']);
+    const rawRegion = col(fields, ['region', 'country', 'country/region', 'economy']);
     const region = normalizeRegion(rawRegion);
     if (!region) {
       errors.push({ row: i + 1, message: `Unsupported region "${rawRegion}" (allowed: US, EU, JP, IN)` });
@@ -158,11 +158,11 @@ export function parseMacroCalendar(
 
     const res = MacroEventInputSchema.safeParse({
       region,
-      event_name: col(fields, ['event_name', 'event', 'indicator', 'name']),
-      release_at: col(fields, ['release_at', 'date', 'datetime', 'timestamp']),
-      importance: normalizeImportance(col(fields, ['importance', 'impact', 'tier'])),
+      event_name: col(fields, ['event_name', 'indicator_name', 'event', 'indicator', 'name']),
+      release_at: col(fields, ['release_at', 'gmt_start_date', 'date', 'datetime', 'timestamp']),
+      importance: normalizeImportance(col(fields, ['importance', 'relevance', 'impact', 'tier'])),
       actual: col(fields, ['actual']) || null,
-      consensus: col(fields, ['consensus', 'forecast', 'estimate']) || null,
+      consensus: col(fields, ['consensus', 'reuters_poll', 'forecast', 'estimate']) || null,
       prior: col(fields, ['prior', 'previous']) || null,
       source,
     });

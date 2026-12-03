@@ -165,54 +165,121 @@ export async function fetchLsegLiveQuotes(
   return quotes;
 }
 
+import { CORE_LSEG_MACRO_RICS } from '@/lib/macro/lseg-universe';
+
 /**
- * Fetches upcoming US/EU/JP/IN economic events from LSEG Economic Calendar API (when entitled).
+ * Fetches upcoming US/EU/JP/IN economic events from LSEG:
+ * 1) Tries RDP Economic Calendar API (/data/economic-calendar/v1/events)
+ * 2) Automatically falls back to querying the curated =ECI RICs directly via
+ *    /data/pricing/snapshots/v1/ (which works on standard RDP Pricing entitlements).
  */
 export async function fetchLsegMacroCalendar(): Promise<NormalizedMacroEvent[]> {
   const token = await getLsegAccessToken();
   const start = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const end = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
 
-  const url = `${getRdpBaseUrl()}/data/economic-calendar/v1/events?start=${encodeURIComponent(
-    start
-  )}&end=${encodeURIComponent(end)}&countries=US,EU,JP,IN`;
+  // Path 1: RDP Economic Calendar endpoint
+  try {
+    const url = `${getRdpBaseUrl()}/data/economic-calendar/v1/events?start=${encodeURIComponent(
+      start
+    )}&end=${encodeURIComponent(end)}&countries=US,EU,JP,IN`;
 
-  const res = await fetch(url, {
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (res.ok) {
+      const json = (await res.json()) as {
+        data?: Array<{
+          country?: string;
+          eventName?: string;
+          releaseDate?: string;
+          importance?: string;
+          actual?: string | number | null;
+          forecast?: string | number | null;
+          prior?: string | number | null;
+        }>;
+      };
+
+      const allowed = new Set(['US', 'EU', 'JP', 'IN']);
+      const parsed = (json.data ?? [])
+        .filter(
+          (ev) =>
+            ev.country &&
+            allowed.has(ev.country.toUpperCase()) &&
+            ev.eventName &&
+            ev.releaseDate
+        )
+        .map((ev) => ({
+          region: ev.country!.toUpperCase() as 'US' | 'EU' | 'JP' | 'IN',
+          event_name: ev.eventName!.trim(),
+          release_at: new Date(ev.releaseDate!).toISOString(),
+          importance: (ev.importance?.toLowerCase() === 'high'
+            ? 'high'
+            : ev.importance?.toLowerCase() === 'low'
+              ? 'low'
+              : 'medium') as 'high' | 'medium' | 'low',
+          actual: ev.actual != null ? String(ev.actual) : null,
+          consensus: ev.forecast != null ? String(ev.forecast) : null,
+          prior: ev.prior != null ? String(ev.prior) : null,
+          source: 'lseg' as const,
+        }));
+
+      if (parsed.length > 0) return parsed;
+    }
+  } catch {
+    // Fall through to =ECI pricing snapshot query
+  }
+
+  // Path 2: Query curated =ECI RICs directly via RDP Pricing Snapshot API
+  const universe = CORE_LSEG_MACRO_RICS.map((m) => m.ric).join(',');
+  const snapUrl = `${getRdpBaseUrl()}/data/pricing/snapshots/v1/?universe=${encodeURIComponent(
+    universe
+  )}&fields=DSPLY_NAME,ECON_ACT,ECON_PRIOR,RTRS_POLL,NDOR_1,VALUE_DT1`;
+
+  const snapRes = await fetch(snapUrl, {
     headers: { Authorization: `Bearer ${token}` },
   });
 
-  if (!res.ok) {
-    throw new Error(`LSEG economic calendar error (${res.status})`);
+  if (!snapRes.ok) {
+    const body = await snapRes.text().catch(() => '');
+    throw new Error(`LSEG =ECI snapshot failed (${snapRes.status}): ${body.slice(0, 200)}`);
   }
 
-  const json = (await res.json()) as {
-    data?: Array<{
-      country?: string;
-      eventName?: string;
-      releaseDate?: string;
-      importance?: string;
-      actual?: string | number | null;
-      forecast?: string | number | null;
-      prior?: string | number | null;
-    }>;
-  };
+  const snapPayload = (await snapRes.json()) as Array<{
+    Key?: { Name?: string };
+    Fields?: Record<string, string | number | null>;
+  }>;
 
-  const allowed = new Set(['US', 'EU', 'JP', 'IN']);
-  return (json.data ?? [])
-    .filter((ev) => ev.country && allowed.has(ev.country.toUpperCase()) && ev.eventName && ev.releaseDate)
-    .map((ev) => ({
-      region: ev.country!.toUpperCase() as 'US' | 'EU' | 'JP' | 'IN',
-      event_name: ev.eventName!.trim(),
-      release_at: new Date(ev.releaseDate!).toISOString(),
-      importance:
-        ev.importance?.toLowerCase() === 'high'
-          ? 'high'
-          : ev.importance?.toLowerCase() === 'low'
-            ? 'low'
-            : 'medium',
-      actual: ev.actual != null ? String(ev.actual) : null,
-      consensus: ev.forecast != null ? String(ev.forecast) : null,
-      prior: ev.prior != null ? String(ev.prior) : null,
-      source: 'lseg' as const,
-    }));
+  const metaByRic = new Map(CORE_LSEG_MACRO_RICS.map((m) => [m.ric, m]));
+  const events: NormalizedMacroEvent[] = [];
+
+  for (const item of snapPayload ?? []) {
+    const ric = item.Key?.Name;
+    const f = item.Fields;
+    if (!ric || !f) continue;
+    const meta = metaByRic.get(ric);
+    if (!meta) continue;
+
+    const rawDate = f.NDOR_1 ?? f.VALUE_DT1;
+    const parsedDate = rawDate ? Date.parse(String(rawDate)) : Number.NaN;
+    const releaseAt = Number.isNaN(parsedDate)
+      ? new Date().toISOString()
+      : new Date(parsedDate).toISOString();
+
+    events.push({
+      region: meta.region,
+      event_name: meta.name,
+      release_at: releaseAt,
+      importance: meta.importance,
+      actual: f.ECON_ACT != null && String(f.ECON_ACT).trim() !== '' ? String(f.ECON_ACT) : null,
+      consensus:
+        f.RTRS_POLL != null && String(f.RTRS_POLL).trim() !== '' ? String(f.RTRS_POLL) : null,
+      prior:
+        f.ECON_PRIOR != null && String(f.ECON_PRIOR).trim() !== '' ? String(f.ECON_PRIOR) : null,
+      source: 'lseg',
+    });
+  }
+
+  return events;
 }
